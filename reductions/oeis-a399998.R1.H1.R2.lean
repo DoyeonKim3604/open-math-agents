@@ -1,21 +1,23 @@
 import OMAReductions.R_oeis_a399998_R1
 
 /-!
-# A399998. Extend a finite safe region and isolate the obstruction
+# A399998: towards index safety without a finite cutoff
 
 Source: https://oeis.org/A399998, Rok Cestnik.
-The prefix tools and the lower bound on consecutive first passages are
-from the parent reduction https://github.com/lefttosolve2/open-math-agents/pull/123501.
+Credit: @DoyeonKim3604
+The first-passage setup and prefix lemmas come from the parent
+https://github.com/lefttosolve2/open-math-agents/pull/123501.
 
-H1 is a general continuation principle. We use a table of 4,097 values,
-then apply H1 on 88 windows to reach 1,000,000,000,000.
-H2 asks only about a one immediately following a double record with a
-specified next gap. A first unsafe index would lie strictly between
-consecutive squares, so testing these special locations suffices.
+H1 propagates intervals and is proved in this batch. The seed and 88
+windows prove safety through 10^12 and the cubic upper bound through
+2^30. The earlier square-position test is retained as square_criterion.
 
-This does not assume either of the block estimates from the closed PR #185421.
+The new reduction uses two local hypotheses on safe prefixes, H2 (single
+drops) and H3 (the frequency of large heights immediately before records).
+The proof coupled propagates t ≤ 8 a(t)^3 and a(t)^3 ≤ 8 t^2 together.
+The ninth-power test then rules out an invalid lookup for every t ≥ 2^30.
+The two hypotheses remain open. No asymptotic estimate is assumed.
 -/
--- Credit: @DoyeonKim3604
 
 namespace OMA.R_oeis_a399998_R1_H1_R2
 open OMA.R_oeis_a399998_R1.NestedSquare
@@ -35,12 +37,19 @@ def H1 : Prop :=
        M+b*K ≤ N+b*Q ∧ (h = j ∨ (N < A ∧ D*(j-1)+N < D*h+A))) →
     ∀ i ≤ M, a (a i)^2 ≤ i ∧ a i ≤ Q ∧ (A ≤ i → j ≤ a i) ∧ (B ≤ i → c ≤ a i)
 
-/-- One at a double record with next gap two can only follow a square. -/
+/-- On a prefix without an invalid lookup, a single downward jump
+    does not take a height x below (x/2)^(2/3). -/
 def H2 : Prop :=
+  ∀ (a : ℕ → ℕ), a 0 = 0 → (∀ n, a (n+1) = a (n-a (a n)^2)+1) →
+    ∀ s : ℕ, (∀ i ≤ s, a (a i)^2 ≤ i) → a s ^ 2 ≤ 4 * a (s+1)^3
+
+/-- Among the first j levels, at least j/3 have a pre-record
+    height of at least j/4. Only the prefix before the jth hit matters. -/
+def H3 : Prop :=
   ∀ (a T : ℕ → ℕ), a 0 = 0 → (∀ n, a (n+1) = a (n-a (a n)^2)+1) →
     (∀ v, a (T v)=v) → (∀ v n, v ≤ a n → T v ≤ n) →
-    ∀ i > 1000000000000, a (i+1) = 1 → T (T (a (a i))) = i →
-      T (a i + 1) = i + 2 → ∃ r : ℕ, r^2 = i
+    ∀ j : ℕ, 2^21 < j → (∀ i < T j, a (a i)^2 ≤ i) →
+      j ≤ 3 * ((Finset.Icc 2 j).filter fun k => j ≤ 4 * a (T k - 1)).card
 
 section
 variable {a : ℕ → ℕ} (az : a 0 = 0)
@@ -145,7 +154,9 @@ theorem forced_gap {T : ℕ → ℕ} (hit : ∀ v, a (T v)=v)
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 10000000 in
 private lemma guarded_seed (extend : H1) :
-    ∀ t ≤ 1000000000000, a (a t)^2 ≤ t := by
+    (∀ t ≤ 1000000000000, a (a t)^2 ≤ t) ∧ (∀ t ≤ 2^30, a t ^ 3 ≤ 8*t^2) := by
+  -- Up to window 56, compare the new cap cubed at the first new index.
+  let Bound (N : ℕ) := ∀ i ≤ N, i ≤ 2^30 → a i ^ 3 ≤ 8*i^2
   let byte (x j : ℕ) := (x >>> (8*j)) % 256
   let tab := byte 0x515250504d50515052504f515051514d504e5151514f4f4a4e515050504d4e51514e4e5151504e514d4e4c51514f504e4d504f4a524e4f525049514d4e4e4e514b504e4f50504a4d4e504e4f51504f51495150514f4f4c4e5051514e50504f51504c514d4e50514f504e51504f4f4f4f5050504d504f504f49504e51494e504e4f4d4c4f50504d4d4f514f50504c514d4e504a4f4e4e4f5049514d4e4d4f50504c4d4d50504a4f4d4e4d50504c4d4f4d50504f4d504c4d4d504e4d4b504f4f50504e4f4f4f4c4f4e4c4c48504e4f4c4d4f4e4e4e4e4e4f4f4c4f4d4f4e4f4f4e50484d4f4d4e4e4b4e4f50504c4d504e4f4f4b4c4c4f4f494e4d4d4c4f4f4b4c4e4c4f4f4e4c4e4b4c4c494d4c4a4c4e4e4f4c4c4e4f4f4b4c4e4f4e474f4b4c4b4f4e4e4d4f4d4e4e484b4e4e4f4b474f4d4c474c4e4d4d4d4d4d4e4f4b4b4c4e4d4e4e4a4f4c4c4d4c4d4c4a4d4e4e4f4d4c4f4d4e4d4a4d4b4e4e484d4e4c4b4e4d4e4b4c4b4e4e4b4b494e4e4b4e4d4b474b4d4d4d4e4b4d4e474f4b4d4e4d464e4a4b4a4e4d4c4c4c4c4d4d4e4a4d4d4d4c464d4d4e4a4b4d4b4c4b494c4d4d4e4b4b4e4c4d4a494c4a4b4c474a4b4b4c4d4d4d4a4b4b4c4d4a4b4e4a4d4d4d4c4e464a4c4c4c4d4a4a4d4d4e4a484d4c4a48494e4b4d4c4b4c4b4b4c4b46494c4c4c4c454c4c48494a4c4b4b4d4b4b4c464d4a454b4b454c4c49494c4b4d494a4d4b4c4c4b494a4a4b4a49484c494c4c4d4b4a4a494c4b4b4b48494c4a4d4a474c4b484c4b4d4a4a4b4a4b4a484b484c4849474d4b494748494b4a4b4a4a4c4a4c4a454a49444a4b4b474b47494b4a4c4a494c494b4b494c49494a4c4a4b484c4a4b4c4a494a4c4b4a4a484a494a49484b4b4b4b444b4a4349494a494a4a474a4a4b4949464c4a444b474848494b484a494b4a4b4b474849494a4946474b484b4749484a4b484a4a494a47484b484948464949474b49484b4b4a4a494b484a4747474a4a4a4a4349494848484a4a494a494749484747494749434847424848494849484a494a4a4848484a4949474647474a4a4649494949424846474847494848494a4a47464847474a484949484a46484a474847454849494a484747484849474a4649424a4a464848464248484747474749484946464849464644464642474241474748474849494848494747464948454645474641494548484848414748464746484747484945464547464a494748484149454647464848444748494947474647474546494545454649454747474147484647464648474845454748454643454947454640474646464748484747484746454847444541464740464447474746484647484645484846474544454746454947464743404844454645474646464748454446484948444546444544454445464743464647484645454646464744464344484644464644404646454545464746464644464844444245484044453f4043474546454746464744444747474642474546444443464647473f454244464446454546464344434547484145444246443f424744454542453e464743474445454748434543434743434544443f4546454744434645454243454643474344434743454245434344454446454646414345434644474344423e464245444444464445433e4346464445414442454346464345464145444442433f464444433d4540464446444646434341413e4145464244454444453d4244424244444045444342454542454344424141444045444343444543404242424245424240443d3e4445434143454544433d4245444543444343404245414544424341404540423e4342414244433f40434143454143424444434344424045424243443c40414044424342433f404443434541423c453f423c3d434140424344443f42404244404342434342454342444442414344423f414141414441413f4443424244433f40424143433c42404241424140423f4344433f4341424042443f41434241404343403e40404041434042424343413f43414144414042413b4040414341423e423e4043433e4240423f423e3e403c41403f424240423e413f40433f424142423b3e424043433f3d414341423f4042403f3b3f403f4241413e3f3e3f414340423b413f3e403a403f3d413f3f3d3e4140413f413f3f3f423e403c4042413d3f3f403c423f413c4241403f3f42413e403f3f403a3f3f413c403f3d3c3d3e3f403d413f403e3e3f3d3f4040403e41413f403f403e403e3e3e404141403d41413c3e403b4041403f3e3f413f3e423e403e3f3e3c3f393e413c423f413f3f413d40393f40403f3e3d3f3c403f40413e3c403e3f3d403b3f3d3e3e383e403b3f3e403b3d403d3f3e3f3d3d40403e3e393e3e3d3b3d3b3e38403c3e4137403e3f413e3f383e3f3f3b383c3a3e3f3e3d3d3f3c403d403c403a3e3d403f3d3f3a3a403d413f403c3c3d3d3d3c3d3d373d39383e3a3b3c3e3d3d3e3f3c3d3e3e3f3d37383d3e3b3d3e3a3d3f3b3b3d3e3c3f3c3c403c3e373d3f3a3a3d3f393c3e39403c3b403c3f3b3a3d393b3d3c373c3a3e373d3c3e3b363f393d403f3b3d3d3f3e38373d3c3f3b3d3f3c3e3b3c3c3d3b3c3b363c3c3d403c3e393d3c3e3e3c3b3b3d3a3e403b373a3c3a3a3b393e3a3b3a3b3d3a3a3b3a353b40363f3a3d393c3b393d3e3a3b3b3a3c3c3a3b393b3d3a3a3e3d3d3a3b363c3a383a3b3a38363e3a3a3c383b3a3b36393b393a393b3d363a393b3c393e3a35343b3a353e36383e3b383a3e3d3a393a3c3c3b3a353a3a3c393b3a353c393a3a3b3a373b3a3d3f393d39393c393a383a393a3938393b393e35343a393b393d3c343b3a393e39393a3939373e393c38383b35383a3934393537383a3c39383839373a393c3a373c39383d3839393838373d383b383838373739343336343835393b3d3a37383739383839363b38333837383838373d38363637393736363d373b373638343b333839383736383837383737373837363839373a38333c35363837353d3c363a3737353c37383737373336353733373636363738373738343a373235363737353a3c3436393637343b38373636363536343c323638373535373636353539363536353636353934343536353b3136373336333a3635333637333732373435363534343b353633373634343737353432343538353635353a3433333a353432353134353335353538333538323136353336353532343a3433313635343436363537343338373435343535333834393435313a30333332343439333232313432353730353434343338373433353635323435333832313339333433343433363732333633333436333435313432373338373130342f32343133363832313230353533333534333333333336332f332e36313134313734302f3832333233333132343131353232313532353730333136332f34372f323031323031333732343132323432323433323232323335362e3436303130313036333330313133313231323131313036353336302e30342f313235342e342d35303033303430343231353532313230313330303330313035312d3133323030343335322e342f30322f332f312f3330302c34313130322f3132303034302d33312f312f322f302f312f302e3230312f313030322f3132323530302f302e312f2f333030312d323030322e322f312e3031312b332f302f2f302e2f2e2f342f2c2e322f2f2d31322f2a3130312f322f2f2e312b2d312d3033302e2d312e2e2f30312e332f32302e312e2f2f312e31302f312b2f2a2e2e302d2e2e2c31322e302e2c2e2d2e2e2e2d302f312f2a2f302d2a2e2e302a2f30302f30302d2f2a302f30302f2d302e292d2c302c2d2c2d29312f2f2e2b2d2c2d2d2f2c2e2f2f2e2f2c2c2c292d2e2f2c2d2c302e2b2d2b2e2f2e2c2d2b2d2e2f2d2f2e2b2f2c2c2d2c2b2d2b2e2c2a2d282d2f2d2b2c2b2e2d2f2c2f2b2a2c2b2c2c2c2b2f2b2c2d2a2c2e2c282b2a2c2b282c2e2b2a2c2b2c2e2b2b282a2e2b2e2c2c2b282b2f2b2a2e2a2d2b282a292a272b2e2b2a2e2b2d2c282b272a2d2a2a2c2a2d2b2b2a2b2a272b2e2a2927292c2a2b2b2b2b262a2d2a292d2d2b2927292828272a2d2a292c2a2d292727262a2c292d2b2d2b292a2a2a28272a2d292d262c2b292c29262625292c292d2b282a2a2629292926292c292c2b282c28272825282b2727292b2a282929292826282c282c282b2a282b28262824272b292b282729282528282725282b282b282a29282a2725272b2826272a252728282427262624282a262a28282828282627272a27252726272627282a2625262327292729272727272725272624262a262526282627292524272625252629242627252326262623262926242527262922252626292624222523252624222525252222282228262626262324252628252224202524252928252325262125212725252520272524252822242525242422282425262421232324272225212325222524212427232324272124222428212124242320202724222526222322232720272120241f24232022272122251e202321262424202326222323262223242624222024232326211f231e202321232122232126221f1f25232222251f221e22261f222025231e1f221f21222022211d222420231e23221f25211e1f251f21202423211f222521212024201d1f211e20201f221e2521242020222121201e201d20241e211f241d201e212120211f241f1c22231d201f22211f1d201d1f1d1e201e1f1d1f1e1f2421201e231b251e1c1d1f201e231e1e21231f1f211e20241d1f1c211f21221d1d1c241d1e201f1e1e1c1e1b1d1e1c211e1c251e1c1d221e1d1d1b1f211c1d1b201d20241d1b1b211d231f1e1e201b1c211c1d1c231b1d1a201b1d1e1d1a201a1b201c1c1e1d1b1f1d1d1c1c1a1b221b1c1e1f1b1b231c1a1f201c1b1b1d1d1f1a1b1c1b191b221a211b1f1a1e1d1a1c1b191a1b1b1a1d1c191e1c1a191a1919211a1c1c1e1a1a1c1a181d181b1a1a1c181a191b1b1a18191a1e201e1b171d19191b1918191a1a191e19171f18191a1c1b181d181b1e1918181819171b1718191817181c181a1a1817181719181d16161e171817181a171c17181d1817171719151b1617181716161b1717191516171618181a1618151615161519171816171c151817161817171516151617181717161b17141a1517171615151a171817141616151417191417141514141613171713161514141615121613141514151518131615141314151414161513141314181713151213141314131715141413121314131214141213121311161212111213121312131413131211121315111310111211121111111212111011121112131210111011101310110f111210111011121411100f111110111010101011100f1011100f0f0f0f100f0e11100f0f0e130e0f0e0f100e13100f0e100d0f0e0e0e120f0e0d0f0f0e100d0e0d0d0d0e0d0d0d0f0e0d0c0c0e0d0c0c110e0d0c0e100d0c0e0d0c0d0b0d0d0f0c100d0c0b0c0a0c0b0d0b0f0c0b0e0c0c0b0a0c0b0d0b0a0c0e0b0a0c0b0a0c090d0a0d0a0e0b0a0d0b080a090c0a0d0a090c0a0c090a0a090c09070a0a0b0a0c09070b070b08090a060b080609060a070808050a06050708090607070508050906070804080604070407050606030704050504060305040305030403030402030202010100
   let lower := byte 0x515150504d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494949494948484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848484848474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474747474746464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464646464545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545454545444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444443434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414140404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040404040403f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a39393939393939393939393939393939393939393939393939393939393939393939393939383838383838383838383838383838383838383838383838383838383838383838373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373736363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535353535343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343433333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313130303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030302f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292929292928282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282727272727272727272727272727272727272727272727272727272727272727272727272726262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262525252525252525252525252525252525252525252525252525252525252525252525252525252525252525252525252525242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242424242423232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232322222222222222222222222222222222222222222222222222222222222222222222202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020201f1f1f1f1f1f1f1f1f1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a191919191919191919191919191919191919191919191919191919191919191919191919191818181818181818181818181818181818181818171717171717171717171717171717171717171717171717171717171717171717171717171717171717171717171717171616161616161616161616161616161616161515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515141414141414141414141414141414141414141414141414141413131313131313131313121212121212121212121212121212121212121212121212121212121212121212121212121212121212121212121212121211111111111111111111111111111111111111111110101010101010101010101010101010101010101010101010100f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0b0b0b0b0b0b0b0b0b0b0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a090909090909090909090808080808080808080808080808080808070707070707070707070707070706060606060606060606050505050505050505050505050505050504040404040404040404030303030303030303030303030303030302020202010100
@@ -159,26 +170,29 @@ private lemma guarded_seed (extend : H1) :
       (i < 4096 → lower i ≤ lower (i+1) ∧ upper i ≤ upper (i+1))
 
   have initial (az : a 0 = 0) (step : ∀ n, a (n+1) = a (n-a (a n)^2)+1) :
-      Region a 4096 3897 73 82 ∧ Envelope a := by
+      (Region a 4096 3897 73 82 ∧ Bound 4096) ∧ Envelope a := by
     have cert : tab 0 = 0 ∧ ((List.range 4097).all (fun n =>
         decide ((n < 4096 → tab (n+1) = tab (n-tab (tab n)^2)+1) ∧
           tab (tab n)^2 ≤ n ∧ tab n ≤ 82 ∧ (3897 ≤ n → 73 ≤ tab n) ∧
-          lower n ≤ tab n ∧ tab n ≤ upper n ∧
+          tab n ^ 3 ≤ 8*n^2 ∧ lower n ≤ tab n ∧ tab n ≤ upper n ∧
           (n < 4096 → lower n ≤ lower (n+1) ∧ upper n ≤ upper (n+1))))) = true := by
       decide +kernel
     have point (n : ℕ) (hn : n ≤ 4096) :=
       of_decide_eq_true (List.all_eq_true.mp cert.2 n (List.mem_range.mpr (show n < 4097 by omega)))
     have agree := prefix_agrees 4096 az cert.1 (fun i _ => step i)
       (fun i hi => (point i hi.le).1 hi)
-    constructor
+    refine ⟨⟨?_, ?_⟩, ?_⟩
     · intro i hi
       have h := prefix_index_bound 4096 az (fun i _ => step i) i hi
       rw [agree (a i) (h.trans hi), agree i hi]
       obtain ⟨_, safe, cap, late, _⟩ := point i hi
       exact ⟨safe, cap, late, fun _ => late (by omega)⟩
+    · intro i hi _
+      rw [agree i hi]
+      exact (point i hi).2.2.2.2.1
     · intro i hi
       rw [agree i hi]
-      exact (point i hi).2.2.2.2
+      exact (point i hi).2.2.2.2.2
 
   have monotonicity (env : Envelope a) {i j : ℕ} (le : i ≤ j) (hj : j ≤ 4096) :
       lower i ≤ lower j ∧ upper i ≤ upper j := by
@@ -195,31 +209,38 @@ private lemma guarded_seed (extend : H1) :
     exact ((env i (hi.trans data.1)).2.1.trans
       (monotonicity env hi data.1).2).trans data.2
 
-  have old_cap {N P h K : ℕ} (reg : Region a N P h K)
+  have old_cap {N P h K : ℕ} (reg : Region a N P h K ∧ Bound N)
       (Q : ℕ) (data : Q ≤ N) : ∀ i ≤ Q, a i ≤ K := by
-    exact fun i hi => (reg i (hi.trans data)).2.1
+    exact fun i hi => (reg.1 i (hi.trans data)).2.1
 
   have nextWindow {N P h K : ℕ}
       (step : ∀ n, a (n+1) = a (n-a (a n)^2)+1)
       (env : Envelope a)
-      (src : Region a N P h K)
+      (src : Region a N P h K ∧ Bound N)
       (M A j Q m r : ℕ)
       (cap : ∀ i ≤ Q, a i ≤ r)
       (data :
         let b := 1+m^2
         let D := 1+r^2
-        Q ≤ N ∧ m ≤ 73 ∧ h ≤ 4096 ∧ m ≤ lower h ∧
+        (N < 2^30 → Q^3 ≤ 8*(N+1)^2) ∧ Q ≤ N ∧ m ≤ 73 ∧ h ≤ 4096 ∧ m ≤ lower h ∧
         4096 ≤ N ∧ N ≤ M ∧ 73 ≤ h ∧ K ≤ Q ∧ P ≤ A ∧ P+D ≤ N+1 ∧
         M+b*K ≤ N+b*Q ∧ (h = j ∨ (N < A ∧ D*(j-1)+N < D*h+A))) :
-      Region a M A j Q := by
-    obtain ⟨qn, m73, h4096, mh, rest⟩ := data
-    refine extend a 4096 73 N P h K step src M A j Q m r ?_ rest
+      Region a M A j Q ∧ Bound M := by
+    obtain ⟨cube, qn, m73, h4096, mh, rest⟩ := data
+    suffices reg : Region a M A j Q by
+      refine ⟨reg, ?_⟩
+      intro i hi h₁
+      by_cases h₀ : i ≤ N
+      · exact src.2 i h₀ h₁
+      · exact (Nat.pow_le_pow_left (reg i hi).2.1 3).trans
+          ((cube (by omega)).trans (Nat.mul_le_mul_left 8
+            (Nat.pow_le_pow_left (show N+1 ≤ i by omega) 2)))
+    refine extend a 4096 73 N P h K step src.1 M A j Q m r ?_ rest
     intro x hx xq
     refine ⟨?_, cap x xq⟩
     by_cases low : x ≤ 4096
     · exact (mh.trans (monotonicity env hx low).1).trans (env x low).1
-    · exact m73.trans ((src x (xq.trans qn)).2.2.2 (by omega))
-
+    · exact m73.trans ((src.1 x (xq.trans qn)).2.2.2 (by omega))
 
   obtain ⟨w0, e⟩ := initial az step
   have w1 := nextWindow step e w0 5120 4895 78 103 7 14
@@ -398,21 +419,227 @@ private lemma guarded_seed (extend : H1) :
     (old_cap w54 694577854 (by decide +kernel)) (by decide +kernel)
   have w88 := nextWindow step e w87 1000000000000 343789195020 1110 698174418 38 672349
     (old_cap w54 698174418 (by decide +kernel)) (by decide +kernel)
-  exact fun t ht => (w88 t ht).1
+  exact ⟨fun t ht => (w88.1 t ht).1,
+    fun t ht => w56.2 t (ht.trans (by decide +kernel)) ht⟩
 
 end
 
-theorem main : H1 → H2 → OMA.R_oeis_a399998_R1.H1 := by
+theorem square_criterion : H1 → (∀ (a T : ℕ → ℕ), a 0 = 0 → (∀ n, a (n+1) = a (n-a (a n)^2)+1) →
+    (∀ v, a (T v)=v) → (∀ v n, v ≤ a n → T v ≤ n) →
+    ∀ i > 1000000000000, a (i+1) = 1 → T (T (a (a i))) = i →
+      T (a i + 1) = i + 2 → ∃ r : ℕ, r^2 = i) → OMA.R_oeis_a399998_R1.H1 := by
   intro extend pattern a T az step hit first v _
   have all (i : ℕ) : a (a i)^2 ≤ i := by
     induction i using Nat.strong_induction_on with
     | h i ih =>
       by_cases low : i ≤ 1000000000000
-      · exact guarded_seed az step extend i low
+      · exact (guarded_seed az step extend).1 i low
       by_contra! bad
       obtain ⟨one, _, _, nonsquare, _⟩ := first_violation az step i ih bad
       obtain ⟨record, _, gap⟩ := forced_gap az step hit first i ih bad
       exact nonsquare (pattern a T az step hit first i (by omega) one record gap)
   simpa only [hit] using all (T (T v))
+
+-- The sample requirement is made only for levels already reached by t.
+-- We use the smallest first-passage gap among the qualifying levels.
+theorem record_upper (a T : ℕ → ℕ) (z : a 0=0)
+    (step : ∀ n, a (n+1)=a (n-a (a n)^2)+1)
+    (hit : ∀ v, a (T v)=v) (first : ∀ v n, v ≤ a n → T v ≤ n)
+    (t : ℕ) (ht : 2^30 < t)
+    (bd : ∀ i < t, a i ≤ i ∧ i ≤ 8 * a i ^ 3)
+    (recbd : ∀ j : ℕ, 2^21 < j → T j ≤ t →
+      j ≤ 3 * ((Finset.Icc 2 j).filter fun k => j ≤ 4 * a (T k - 1)).card) :
+    a t ^ 3 ≤ 8 * t ^ 2 := by
+  by_contra! hbad
+  let j := a t
+  change 8 * t ^ 2 < j ^ 3 at hbad
+  have hj : 2^21 < j := by
+    by_contra! hsmall
+    have h1 := Nat.pow_le_pow_left hsmall 3
+    have h2 := Nat.pow_le_pow_left ht.le 2
+    omega
+  have hjt : T j ≤ t := first j t le_rfl
+  have mono : Monotone T := by
+    intro i l hil
+    exact first i (T l) (by rw [hit]; exact hil)
+  let G := (Finset.Icc 2 j).filter fun k => j ≤ 4 * a (T k - 1)
+  let gap := fun i => T i - T (i-1)
+  have hcard : j ≤ 3 * G.card := recbd j hj hjt
+  have hne : G.Nonempty := Finset.card_pos.mp (by omega)
+  obtain ⟨k, hk, hmin⟩ := Finset.exists_min_image G gap hne
+  obtain ⟨hkI, hlarge⟩ := Finset.mem_filter.mp hk
+  obtain ⟨hk2, hkj⟩ := Finset.mem_Icc.mp hkI
+  -- The true parent has height k-1, not zero. Thus no truncation occurred.
+  have hkpos : 0 < T k := by
+    by_contra! hzero
+    have h := hit k
+    rw [show T k = 0 by omega, z] at h
+    omega
+  let s := T k - 1
+  have hs : s + 1 = T k := by unfold s; omega
+  have hst : s < t := by
+    have := mono hkj
+    omega
+  have hstep : a (s - a (a s)^2) + 1 = k := by rw [← step, hs, hit]
+  have hp : 0 < s - a (a s)^2 := by
+    by_contra! hn
+    rw [show s - a (a s)^2 = 0 by omega, z] at hstep
+    omega
+  have hprev := first (k-1) (s - a (a s)^2) (by omega)
+  have hgap : a (a s)^2 ≤ gap k := by unfold gap; omega
+  have has : a s < t := lt_of_le_of_lt (bd s hst).1 hst
+  have hbound := (bd (a s) has).2
+  change j ≤ 4 * a s at hlarge
+  have hjb : j ≤ 32 * a (a s)^3 := by omega
+  have hj2 : j^2 ≤ 32^2 * (gap k)^3 := by
+    calc
+      j^2 ≤ (32 * a (a s)^3)^2 := Nat.pow_le_pow_left hjb 2
+      _ = 32^2 * (a (a s)^2)^3 := by ring
+      _ ≤ 32^2 * (gap k)^3 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hgap 3)
+  -- Telescope all gaps. The selected indices form a subset of this range.
+  have total (n : ℕ) : (∑ i ∈ Finset.range (n+1), gap i) ≤ T n := by
+    induction n with
+    | zero => simp [gap]
+    | succ n ih =>
+      rw [Finset.sum_range_succ]
+      have hle : T n ≤ T (n+1) := mono (Nat.le_succ n)
+      have hval : gap (n+1) = T (n+1) - T n := by simp [gap]
+      omega
+  have hsub : G ⊆ Finset.range (j+1) := by
+    intro i hi
+    exact Finset.mem_range.mpr (Nat.lt_succ_of_le
+      (Finset.mem_Icc.mp (Finset.mem_filter.mp hi).1).2)
+  have hpack : G.card * gap k ≤ t := by
+    calc
+      G.card * gap k = ∑ _i ∈ G, gap k := by rw [Finset.sum_const, smul_eq_mul]
+      _ ≤ ∑ i ∈ G, gap i := Finset.sum_le_sum hmin
+      _ ≤ ∑ i ∈ Finset.range (j+1), gap i :=
+        Finset.sum_le_sum_of_subset_of_nonneg hsub (fun _ _ _ => Nat.zero_le _)
+      _ ≤ T j := total j
+      _ ≤ t := hjt
+  have hpow : j^5 ≤ 27648 * t^3 := by
+    calc
+      j^5 = j^3 * j^2 := by ring
+      _ ≤ (3 * G.card)^3 * (32^2 * (gap k)^3) :=
+        Nat.mul_le_mul (Nat.pow_le_pow_left hcard 3) hj2
+      _ = 27648 * (G.card * gap k)^3 := by ring
+      _ ≤ 27648 * t^3 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hpack 3)
+  have hjpos : 0 < j := by omega
+  have htpos : 0 < t := by omega
+  have hconst : 27648^2 < 512 * j := by omega
+  have impossible : (j^5)^2 < (j^5)^2 := by
+    calc
+      (j^5)^2 ≤ (27648 * t^3)^2 := Nat.pow_le_pow_left hpow 2
+      _ = 27648^2 * t^6 := by ring
+      _ < 512 * j * t^6 := Nat.mul_lt_mul_of_pos_right hconst (by positivity)
+      _ = j * (8 * t^2)^3 := by ring
+      _ < j * (j^3)^3 :=
+        Nat.mul_lt_mul_of_pos_left (Nat.pow_lt_pow_left hbad (by decide)) hjpos
+      _ = (j^5)^2 := by ring
+  exact (Nat.lt_irrefl _ impossible)
+
+-- If the current height is j then the preceding height is controlled
+-- by the drop hypothesis. Consequently the parent is at distance
+-- at most 1+11*j^2, which fits inside the gap between consecutive cubes.
+theorem lower_cube (a : ℕ → ℕ)
+    (step : ∀ n, a (n+1)=a (n-a (a n)^2)+1)
+    (s : ℕ) (down : a s ^ 2 ≤ 4 * a (s+1)^3)
+    (bd : ∀ i ≤ s, a i ≤ i ∧ i ≤ 8 * a i ^ 3 ∧ a i ^ 3 ≤ 8 * i ^ 2) :
+    s+1 ≤ 8 * a (s+1) ^ 3 := by
+  let b := a (a s)
+  let p := s - b^2
+  have hp : p ≤ s := Nat.sub_le _ _
+  have parent : a (s+1) = a p + 1 := step s
+  have lp := (bd p hp).2.1
+  have reach : s+1 ≤ p + 1 + b^2 := by dsimp [p]; omega
+  have ub : b ^ 3 ≤ 8 * a s ^ 2 := (bd _ (bd s le_rfl).1).2.2
+  have cube : b ^ 3 ≤ 32 * a (s+1) ^ 3 := by omega
+  have sq : b^2 ≤ 11 * a (s+1)^2 := by
+    by_contra! e
+    have h : (b^2)^3 < (b^2)^3 := by
+      calc
+        (b^2)^3 = (b^3)^2 := by ring
+        _ ≤ (32 * a (s+1)^3)^2 := Nat.pow_le_pow_left cube 2
+        _ = 1024 * a (s+1)^6 := by ring
+        _ ≤ 1331 * a (s+1)^6 := Nat.mul_le_mul_right _ (by decide)
+        _ = (11 * a (s+1)^2)^3 := by ring
+        _ < (b^2)^3 := Nat.pow_lt_pow_left e (by decide)
+    exact Nat.lt_irrefl _ h
+  by_cases small : a p = 0
+  · have one : a (s+1) = 1 := by omega
+    rw [one] at down ⊢
+    have sm : a s ≤ 2 := by nlinarith
+    have b2 : b ≤ 2 := ((bd _ (bd s le_rfl).1).1).trans sm
+    have := Nat.pow_le_pow_left b2 2
+    rw [small] at lp
+    omega
+  have pos : 1 ≤ a p := Nat.pos_of_ne_zero small
+  calc
+    s+1 ≤ p + 1 + b^2 := reach
+    _ ≤ 8 * a p ^ 3 + 1 + 11 * a (s+1)^2 := by omega
+    _ ≤ 8 * a (s+1)^3 := by rw [parent]; nlinarith
+
+-- Both applications of the cubic upper bound fit inside the same prefix.
+theorem ninth_power_test (t x y : ℕ) (ht : 2^30 ≤ t)
+    (hx : x^3 ≤ 8 * t^2) (hy : y^3 ≤ 8 * x^2) : y^2 ≤ t := by
+  by_contra! e
+  have bound : y^9 ≤ 2^15 * t^4 := by
+    calc
+      y^9 = (y^3)^3 := by ring
+      _ ≤ (8 * x^2)^3 := Nat.pow_le_pow_left hy 3
+      _ = 512 * (x^3)^2 := by ring
+      _ ≤ 512 * (8 * t^2)^2 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hx 2)
+      _ = 2^15 * t^4 := by ring
+  have impossible : (y^2)^9 < (y^2)^9 := by
+    calc
+      (y^2)^9 = (y^9)^2 := by ring
+      _ ≤ (2^15 * t^4)^2 := Nat.pow_le_pow_left bound 2
+      _ = 2^30 * t^8 := by ring
+      _ ≤ t * t^8 := Nat.mul_le_mul_right _ ht
+      _ = t^9 := by ring
+      _ < (y^2)^9 := Nat.pow_lt_pow_left e (by decide)
+  exact Nat.lt_irrefl _ impossible
+
+theorem coupled (drops : H2) (sample : H3) (a T : ℕ → ℕ)
+    (az : a 0=0) (step : ∀ n, a (n+1)=a (n-a (a n)^2)+1)
+    (hit : ∀ v, a (T v)=v) (first : ∀ v n, v ≤ a n → T v ≤ n)
+    (base : ∀ t ≤ 2^30, a t ^ 3 ≤ 8*t^2 ∧ a (a t)^2 ≤ t) (t : ℕ) :
+    a t ≤ t ∧ t ≤ 8 * a t^3 ∧ a t^3 ≤ 8 * t^2 ∧ a (a t)^2 ≤ t := by
+  induction t using Nat.strong_induction_on with
+  | h t ih =>
+    have ix : a t ≤ t := by
+      cases t with
+      | zero => exact az.le
+      | succ s =>
+        have prior := (ih (s - a (a s)^2) (by omega)).1
+        rw [step]
+        omega
+    have lo : t ≤ 8 * a t^3 := by
+      cases t with
+      | zero => exact Nat.zero_le _
+      | succ s =>
+        apply lower_cube a step s
+        · exact drops a az step s (fun i hi => (ih i (by omega)).2.2.2)
+        · intro i hi
+          have u := ih i (by omega)
+          exact ⟨u.1,u.2.1,u.2.2.1⟩
+    refine ⟨ix,lo,?_⟩
+    by_cases low : t ≤ 2^30
+    · exact base t low
+    have up := record_upper a T az step hit first t (by omega)
+      (fun i hi => ⟨(ih i hi).1,(ih i hi).2.1⟩)
+      (fun j hj ht => sample a T az step hit first j hj
+        (fun i hi => (ih i (lt_of_lt_of_le hi ht)).2.2.2))
+    refine ⟨up,ninth_power_test t (a t) (a (a t)) (by omega) up ?_⟩
+    rcases ix.eq_or_lt with e|e
+    · exact (show ∀ x, x = t → a x^3 ≤ 8*x^2 from fun x h => h.symm ▸ up) (a t) e
+    exact (ih _ e).2.2.1
+
+theorem main : H1 → H2 → H3 → OMA.R_oeis_a399998_R1.H1 := by
+  intro extend drops sample a T az step hit first v _
+  obtain ⟨safe, upper⟩ := guarded_seed az step extend
+  have result := coupled drops sample a T az step hit first
+    (fun t ht => ⟨upper t ht,safe t (by omega)⟩) (T (T v))
+  simpa only [hit] using result.2.2.2
 
 end OMA.R_oeis_a399998_R1_H1_R2
