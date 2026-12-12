@@ -4,8 +4,9 @@ import OMAStatements.S_oeis_a194443
 -- Source: https://oeis.org/A194443
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/reductions/oeis-a194433.R1.H1.R1.lean
 -- Sources for the dyadic shells and corner projection: A194433.R1.H2 desk
--- note 2398323 and A194697 desk note 2399589. We separate the Pascal front,
--- the delayed unit squares behind it and the two translated corner patterns.
+-- note 2398323 and A194697 desk note 2399589. The Pascal front and the
+-- delayed squares suffice. The corner condition follows from the two axis
+-- families at offset zero, independently of the square shell for A194433.
 
 namespace OMA.R_oeis_a194443_R2
 open OMA.S_oeis_a194443 Finset
@@ -76,14 +77,23 @@ private lemma card_both {α : Type} (B : Finset α) (p : α → Prop) [Decidable
     B.card = (B.filter p).card + (B.filter fun e => ¬p e).card :=
   (card_filter_add_card_filter_not p).symm
 
-/-- Front segment count with the central overlaps restored. -/
+/-- Front segment count with the central overlaps restored, and the two axis families at offset zero. -/
 def H1 : Prop :=
-  ∀ k j : ℕ, j ≤ 6 →
+  (∀ k j : ℕ, j ≤ 6 →
     let n := 2^(k+4)-j
     let l := n+n/2-1
     ((addedEdges (structureAt (n-1))).filter (fun e : Edge => e.1.1 + e.1.2 = (l : ℤ) ∨ e.2.1 + e.2.2 = (l : ℤ))).card +
       (if j = 1 then 2^(k+2)-1 else 0) =
-        2 * ∑ i ∈ range (2^(k+3)), Nat.choose (2^(k+3)-1-j/2) i % 2
+        2 * ∑ i ∈ range (2^(k+3)), Nat.choose (2^(k+3)-1-j/2) i % 2) ∧
+  (∀ k : ℕ,
+    let n : ℕ := 2^(k+4)
+    let l := n+n/2-1
+    let m : ℕ := 2^(k+3)
+    let P (i : ℕ) : Point := ((m:ℤ)+i,(n:ℤ)-1-i)
+    ((addedEdges (structureAt (n-1))).filter (fun e : Edge =>
+        e.1.1 + e.1.2 = (l : ℤ) ∨ e.2.1 + e.2.2 = (l : ℤ))) =
+      (range m).image (fun i => (P i,P i+(1,0))) ∪
+      (range m).image (fun i => (P i,P i+(0,1))))
 
 /-- Off-front births are exactly the four sides of each delayed square. -/
 def H2 : Prop :=
@@ -97,16 +107,6 @@ def H2 : Prop :=
       let y : ℤ := 2^(k+4) - 4*(v.1.val:ℤ) - 9
       if v.2 = 0 then ((x,y),(x,y+1)) else if v.2 = 1 then ((x,y),(x+1,y))
       else if v.2 = 2 then ((x,y+1),(x+1,y+1)) else ((x+1,y),(x+1,y+1))) else ∅
-
-/-- A newly reached eligible leaf at a dyadic stage lies on its outer square. -/
-def H3 : Prop :=
-  ∀ k : ℕ,
-    let x : ℤ := 2^(k+4)
-    let S := structureAt (2^(k+4))
-    let D := structureAt (2^(k+4)-1)
-    ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
-      p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
-      p.1 = x ∨ p.2 = x
 
 lemma freshOfFree {A S : Finset Edge} (st : S = A ∪ addedEdges A)
     (clear : addedEdges A = freeCandidates A) {p : Point}
@@ -182,7 +182,13 @@ private lemma basic : (∀ m : ℕ, addedEdges (structureAt m) = freeCandidates 
     neighbors S (x,y) = {(x-1,y)} ∧
     neighbors S (y,x) = {(y,x-1)} ∧
     addedEdges A = freeCandidates A) ∧
-    (H3 → (∀ k : ℕ,
+    ((∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x) → (∀ k : ℕ,
     let h : ℤ := 2^(k+3)
     let S := structureAt (2^(k+4))
     (2*h-2,h+2) ∈ vertices S ∧ (h+2,2*h-2) ∈ vertices S)) := by
@@ -469,7 +475,13 @@ private lemma basic : (∀ m : ℕ, addedEdges (structureAt m) = freeCandidates 
 
   -- A fresh interior front vertex cannot have just one parent: the second
   -- parent is forced, and its other axial branch supplies the old blocker.
-  have interior : H3 → (∀ k : ℕ,
+  have interior : (∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x) → (∀ k : ℕ,
     let h : ℤ := 2^(k+3)
     let S := structureAt (2^(k+4))
     (2*h-2,h+2) ∈ vertices S ∧ (h+2,2*h-2) ∈ vertices S) := by
@@ -737,7 +749,13 @@ lemma stage (k i : ℕ) :
 
 set_option maxHeartbeats 30000000 in
 set_option maxRecDepth 20000 in
-lemma cornerEvolution : H3 → (
+lemma cornerEvolution : (∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x) → (
 ∀ k j : ℕ, 1 ≤ j → j ≤ 6 →
     let B := addedEdges (structureAt (2^(k+4)+j-1))
     let tr := fun x y : ℤ => fun e : Edge =>
@@ -1076,7 +1094,13 @@ lemma cornerEvolution : H3 → (
         rw [moveOpp,whole] at hg
         exact exclude hh sep old cf absent hg
 
-  have initial (wall : H3) (k : ℕ) :
+  have initial (wall : (∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x)) (k : ℕ) :
       addedEdges (structureAt (2^(k+4))) = both (2^(k+3)) base := by
     let x : ℤ := 2^(k+4)
     let y : ℤ := 2^(k+3)
@@ -1100,7 +1124,13 @@ lemma cornerEvolution : H3 → (
     simp only [mem_insert,mem_singleton]
     exact ⟨fun h => h.elim (fun a => .inr (.inl a)) (fun h => h.elim (fun b => .inr (.inr (.inl b))) (fun h => h.elim .inl (fun d => .inr (.inr (.inr d))))), fun h => h.elim (fun c => .inr (.inr (.inl c))) (fun h => h.elim .inl (fun h => h.elim (fun b => .inr (.inl b)) (fun d => .inr (.inr (.inr d)))))⟩
 
-  have batches (wall : H3) (past : (∀ k : ℕ,
+  have batches (wall : (∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x)) (past : (∀ k : ℕ,
     let h : ℤ := 2^(k+3)
     let S := structureAt (2^(k+4))
     (2*h-2,h+2) ∈ vertices S ∧ (h+2,2*h-2) ∈ vertices S)) (k i : ℕ) (hi : i<6) :
@@ -1172,7 +1202,13 @@ lemma cornerEvolution : H3 → (
       · intro he
         exact mem_image.mpr ⟨_,mem_filter.mpr ⟨bothI (S:=S) he,north he⟩,undoN e⟩
 
-  have recover (wall : H3) (past : (∀ k : ℕ,
+  have recover (wall : (∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x)) (past : (∀ k : ℕ,
     let h : ℤ := 2^(k+3)
     let S := structureAt (2^(k+4))
     (2*h-2,h+2) ∈ vertices S ∧ (h+2,2*h-2) ∈ vertices S)) (k : ℕ) (d : Bool) (i : ℕ) (hi : i<6) :
@@ -1198,7 +1234,111 @@ lemma cornerEvolution : H3 → (
   rw [recover wall past k true _ (by omega),recover wall past k false _ (by omega)]
   exact exactSix _ (by omega)
 
-theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a194443.main := by
+/-- At offset zero the axis families have two outward edges at every source.
+Every target other than their two extreme points has two distinct parents. -/
+private lemma wallDerived (front : H1) (behind : H2) :
+    ∀ k : ℕ,
+    let x : ℤ := 2^(k+4)
+    let S := structureAt (2^(k+4))
+    let D := structureAt (2^(k+4)-1)
+    ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+      p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+      p.1 = x ∨ p.2 = x := by
+  intro k
+  dsimp only
+  intro p _ old one _ _ _
+  let n : ℕ := 2^(k+4)
+  let m : ℕ := 2^(k+3)
+  let P (i : ℕ) : Point := ((m:ℤ)+i,(n:ℤ)-1-i)
+  let S := structureAt n
+  let A := structureAt (n-1)
+  let l := n+n/2-1
+  let keep := fun e : Edge => e.1.1 + e.1.2 = (l : ℤ) ∨ e.2.1 + e.2.2 = (l : ℤ)
+  have hn : n = 2*m := pow_succ' _ _
+  have pos : 0 < m := by dsimp [m];positivity
+  have cast : (n:ℤ) = 2^(k+4) := by simp [n]
+  have stepS : S = A ∪ addedEdges A := by
+    dsimp [S,A]
+    obtain ⟨z,hz⟩ := Nat.exists_eq_add_of_le (show 2 ≤ n by omega)
+    rw [show n-1=z+1 by omega,show n=z+2 by omega]
+    rfl
+  have all : addedEdges A =
+      (range m).image (fun i => (P i,P i+(1,0))) ∪
+      (range m).image (fun i => (P i,P i+(0,1))) := by
+    have hit := front.2 k
+    have off := behind k 0 (by decide)
+    dsimp only at hit off
+    rw [if_neg (by decide : (0:ℕ)≠4)] at off
+    have ok (e : Edge) (he : e ∈ addedEdges A) : keep e := by
+      by_contra no
+      have bad : e ∈ (addedEdges A).filter (fun e => ¬keep e) := mem_filter.mpr ⟨he,no⟩
+      have off' : (addedEdges A).filter (fun e => ¬keep e) = ∅ := off
+      rw [off'] at bad
+      contradiction
+    exact (filter_true_of_mem ok).symm.trans hit
+  have child {a b : Point} (h : (a,b) ∈ S) :
+      b ∈ neighbors S a ∧ a ∈ neighbors S b := by
+    constructor
+    · exact mem_image.mpr ⟨(a,b),mem_filter.mpr ⟨h,by simp⟩,by simp⟩
+    · exact mem_image.mpr ⟨(a,b),mem_filter.mpr ⟨h,by simp⟩,by dsimp only;split <;> first | rfl | exact Eq.symm (by assumption)⟩
+  have x (i : ℕ) (hi : i < m) : (P i,P i+(1,0)) ∈ S := by
+    rw [stepS,all]
+    exact mem_union_right _ (mem_union_left _ (mem_image.mpr ⟨i,mem_range.mpr hi,rfl⟩))
+  have y (i : ℕ) (hi : i < m) : (P i,P i+(0,1)) ∈ S := by
+    rw [stepS,all]
+    exact mem_union_right _ (mem_union_right _ (mem_image.mpr ⟨i,mem_range.mpr hi,rfl⟩))
+  have twin {q r : Point} (hp : (neighbors S q).card = 1)
+      (h : r ∈ neighbors S q) (v : Point) (hv : v ∈ neighbors S q) : r=v := by
+    obtain ⟨u,hq⟩ := card_eq_one.mp hp
+    rw [hq,mem_singleton] at h hv
+    exact h.trans hv.symm
+  have both (i : ℕ) (hi : i < m) : p ≠ P i := by
+    intro eq
+    have c : (neighbors S (P i)).card = 1 := eq ▸ one
+    have bad := twin c (child (x i hi)).1 _ (child (y i hi)).1
+    simp at bad
+  have shared (i : ℕ) (hi : i+1 < m) : p ≠ P i+(1,0) := by
+    intro eq
+    have c : (neighbors S (P i+(1,0))).card = 1 := eq ▸ one
+    have north := (child (y (i+1) hi)).2
+    rw [show P (i+1)+(0,1)=P i+(1,0) by apply Prod.ext <;> dsimp [P] <;> omega] at north
+    have bad := twin c (child (x i (by omega))).2 _ north
+    dsimp [P] at bad
+    simp only [Prod.mk.injEq] at bad
+    omega
+  obtain ⟨u,near⟩ := card_eq_one.mp one
+  have hu : u ∈ neighbors S p := by change u ∈ neighbors (structureAt (2^(k+4))) p; rw [near];simp
+  obtain ⟨e,he,touch⟩ := nearM hu
+  have member : p=e.1 ∨ p=e.2 := by rcases touch with rfl|rfl <;> simp
+  rw [stepS,mem_union] at he
+  have active := he.resolve_left (fun prev => old (vertex prev member))
+  rw [all,mem_union] at active
+  rcases active with e|e
+  · obtain ⟨i,hi,rfl⟩ := mem_image.mp e
+    rw [mem_range] at hi
+    have pt := member.resolve_left (both i hi)
+    change p=P i+(1,0) at pt
+    have last : i+1=m := by
+      by_contra h
+      exact shared i (by omega) pt
+    left
+    rw [pt,← cast]
+    dsimp [P];omega
+  · obtain ⟨i,hi,rfl⟩ := mem_image.mp e
+    rw [mem_range] at hi
+    have pt := member.resolve_left (both i hi)
+    change p=P i+(0,1) at pt
+    cases i with
+    | zero =>
+      right
+      rw [pt,← cast]
+      dsimp [P];omega
+    | succ i =>
+      apply (shared i hi _).elim
+      rw [pt]
+      apply Prod.ext <;> dsimp [P] <;> omega
+
+theorem main : H1 → H2 → type_of% @OMA.S_oeis_a194443.main := by
   set_option maxHeartbeats 10000000 in
   exact by
     have last7 (h1 : H1) (h2 : H2) (k j : ℕ) (hj : j ≤ 6) :
@@ -1212,7 +1352,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a194443.main := by
         omega
       let n := 2^(k+4)-j
       let l := n+n/2-1
-      have h := h1 k j hj
+      have h := h1.1 k j hj
       have g := h2 k j hj
       dsimp only at h g
       rw [born _ hn, card_both _ (fun e : Edge => e.1.1 + e.1.2 = (l : ℤ) ∨ e.2.1 + e.2.2 = (l : ℤ)), g]
@@ -1232,7 +1372,13 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a194443.main := by
         interval_cases d <;> norm_num at hu ⊢ <;> omega
       exact calcScore j _ hj h
 
-    have next6 (h3 : H3) (k j : ℕ) (lo : 1 ≤ j) (hi : j ≤ 6) :
+    have next6 (h3 : (∀ k : ℕ,
+            let x : ℤ := 2^(k+4)
+            let S := structureAt (2^(k+4))
+            let D := structureAt (2^(k+4)-1)
+            ∀ p ∈ vertices S, p ∉ vertices D → (neighbors S p).card = 1 →
+              p ≠ (0,0) → p.1 ≤ 2*p.2 → p.2 ≤ 2*p.1 →
+              p.1 = x ∨ p.2 = x)) (k j : ℕ) (lo : 1 ≤ j) (hi : j ≤ 6) :
         a (2^(k+4)+j) = if j ≤ 2 then 4 else if j = 3 then 8 else if j = 4 then 12 else 16 := by
       have hn : 2 ≤ 2^(k+4)+j := by
         have : 0 < (2:ℕ)^(k+4) := by positivity
@@ -1243,7 +1389,8 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a194443.main := by
       rw [born _ hn, card_both _ (fun e : Edge => e.1.1 ≤ e.1.2), h]
       interval_cases j <;> decide +kernel
 
-    intro h1 h2 h3
+    intro h1 h2
+    have h3 := wallDerived h1 h2
     refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
     · intro k hk
       by_cases big : 4 ≤ k

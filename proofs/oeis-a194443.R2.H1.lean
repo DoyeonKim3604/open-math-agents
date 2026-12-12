@@ -5245,7 +5245,40 @@ theorem allOffsets : AppliedNarrow.RealFront := by
 
 theorem frontNumbers : AppliedNarrow.H1 := AppliedNarrow.sufficient allOffsets
 
+theorem axesZero : (∀ k : ℕ,
+    let n : ℕ := 2^(k+4)
+    let l := n+n/2-1
+    let m : ℕ := 2^(k+3)
+    let P (i : ℕ) : Point := ((m:ℤ)+i,(n:ℤ)-1-i)
+    ((addedEdges (structureAt (n-1))).filter (fun e : Edge =>
+        e.1.1 + e.1.2 = (l : ℤ) ∨ e.2.1 + e.2.2 = (l : ℤ))) =
+      (range m).image (fun i => (P i,P i+(1,0))) ∪
+      (range m).image (fun i => (P i,P i+(0,1)))) := by
+  intro k
+  dsimp only
+  let m := (2:ℕ)^(k+3)
+  have pos : 0 < m := by dsimp [m];positivity
+  have liveAll : live (m-1) = range m := by
+    ext i
+    rw [live,mem_filter,mem_range,mem_range]
+    exact ⟨fun h => by omega,fun h => ⟨by omega,full (k+3) i h⟩⟩
+  have loc (i : ℕ) :
+      front (2*m-2) i = ((m:ℤ)+i,((2^(k+4):ℕ):ℤ)-1-i) := by
+    rw [pow_succ' (2:ℕ) (k+3)]
+    change front (2*m-2) i = ((m:ℤ)+i,((2*m:ℕ):ℤ)-1-i)
+    apply Prod.ext <;> dsimp [front] <;> omega
+  have eq := allOffsets k 0 (by decide)
+  dsimp only [Nat.sub_zero] at eq
+  rw [eq]
+  change axes (2*m-2) (m-1) = _
+  have chart (v : Pt) : axisEdge (2*m-2) v =
+      fun i : ℕ => (((m:ℤ)+i,((2^(k+4):ℕ):ℤ)-1-i),
+                    ((m:ℤ)+i,((2^(k+4):ℕ):ℤ)-1-i)+v) := by
+    funext i
+    rw [axisEdge,loc]
+  rw [axes,liveAll,chart,chart]
+
 end NarrowFront
 
 theorem OMA.solution : OMA.R_oeis_a194443_R2.H1 := by
-  exact NarrowFront.frontNumbers
+  exact ⟨NarrowFront.frontNumbers,NarrowFront.axesZero⟩
