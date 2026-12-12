@@ -8,8 +8,10 @@ import OMAStatements.S_oeis_a343419
   Both orientations are counted. H1 covers the rigid edge m+b=n+1
   (and the empty region below it). It admits a proof by cutting
   the cycles of translation by m modulo m+b.
-  H2 is a refined, pointwise transfer conjecture for the remaining
-  interior. H3 is the outer transfer of #2396973 and #2396976.
+  H2 compares the entire interior after summation. The stronger
+  pointwise inequality fails for (n,m,b) = (171,57,117): 214 > 213+0.
+  This does not refute the original doubling conjecture.
+  H3 is the outer transfer of #2396973 and #2396976.
   To add them, use one copy of size n-1 at identical minima and
   another with both minima decreased by one. Their complements
   have different thresholds, as reflected in H3.
@@ -36,8 +38,10 @@ def H2 : Prop :=
     (∀ d : ℕ, 0 < d → d < x.1 → (d : ℤ) ∈ D) ∧
     (∀ d : ℕ, 0 < d → d < x.2 → -(d : ℤ) ∈ D)
   let F (j : ℕ) (x : ℕ × ℕ) := ((T j).filter fun D => P D x).card
-  ∀ n m b : ℕ, 1 ≤ m → m ≤ n-2 → 1 ≤ b → b ≤ n-2 → n+1 < m+b →
-    F n (m,b) ≤ F (n-1) (m,b) + F (n-1) (m-1,b-1)
+  ∀ n : ℕ, 1 ≤ n →
+    let L := (Finset.Icc 1 (n-2) ×ˢ Finset.Icc 1 (n-2)).filter
+      fun x => n+1 < x.1+x.2
+    (∑ x ∈ L, F n x) ≤ ∑ x ∈ L, (F (n-1) x + F (n-1) (x.1-1,x.2-1))
 
 def H3 : Prop :=
   let T (j : ℕ) := (Finset.univ : Finset (Equiv.Perm (Fin j))).image (diffSet j)
@@ -115,14 +119,20 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a343419.main := by
     exact Finset.sum_le_sum_of_subset_of_nonneg sub fun _ _ _ => Nat.zero_le _
   have comp : (∑ x ∈ G (n-2), F n x) ≤
       ∑ x ∈ G (n-2), (F (n-1) x + if big x then F (n-1) (shift x) else 0) := by
-    apply Finset.sum_le_sum
-    intro x hx
-    simp only [G,Finset.mem_product,Finset.mem_Icc] at hx
-    split
-    · rename_i he
-      exact h2 n x.1 x.2 hx.1.1 hx.1.2 hx.2.1 hx.2.2 he
-    · rename_i he
-      rw [Nat.add_zero]
+    rw [← Finset.sum_filter_add_sum_filter_not (G (n-2)) big (F n),
+        ← Finset.sum_filter_add_sum_filter_not (G (n-2)) big
+          (fun x => F (n-1) x + if big x then F (n-1) (shift x) else 0)]
+    apply Nat.add_le_add
+    · apply (show (∑ x ∈ L, F n x) ≤ ∑ x ∈ L, (F (n-1) x + F (n-1) (shift x))
+                from h2 n hn).trans
+      apply Finset.sum_le_sum
+      intro x hx
+      rw [if_pos (Finset.mem_filter.mp hx).2]
+    · apply Finset.sum_le_sum
+      intro x hx
+      obtain ⟨hx,he⟩ := Finset.mem_filter.mp hx
+      rw [if_neg he,Nat.add_zero]
+      simp only [G,Finset.mem_product,Finset.mem_Icc] at hx
       exact h1 n x.1 x.2 hx.1.1 hx.1.2 hx.2.1 hx.2.2 (not_lt.mp he)
   rw [Finset.sum_add_distrib] at comp
   have out : W n (n-2) ≤ W (n-1) (n-2) + W (n-1) (n-3) := h3 n hn
