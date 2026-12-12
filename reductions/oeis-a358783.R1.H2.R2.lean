@@ -38,9 +38,17 @@ def H2 : Prop := ∀ {n : ℕ}, Odd n → 3 ≤ n → ∀ a b c d e z : ℂ,
     4 + 2*(x.re^2 - x.im^2) - 2*(y.re^2 - y.im^2) +
       4*(u.re*v.re + u.im*v.im) - 4*x.re*(u.re+v.re) - 4*y.im*(u.im+v.im) = 0
 
-/-- Nonvanishing on odd torsion. Expanding into pairs of conjugate
+/-- The remaining orders divisible by three. Expanding into pairs of conjugate
     monomials gives the trace test in the accompanying argument. -/
-def H3 : Prop := ∀ {n : ℕ}, Odd n → 3 ≤ n → ∀ x y u v : ℂ,
+def H3 : Prop := ∀ {n : ℕ}, Odd n → 3 ≤ n → 3 ∣ n → ∀ x y u v : ℂ,
+  x^n=1 → y^n=1 → u^n=1 → v^n=1 →
+    x ≠ conj x → y ≠ x → y ≠ conj x → y ≠ u → y ≠ v → u ≠ v →
+    4 + 2*(x.re^2 - x.im^2) - 2*(y.re^2 - y.im^2) +
+      4*(u.re*v.re + u.im*v.im) - 4*x.re*(u.re+v.re) - 4*y.im*(u.im+v.im) ≠ 0
+
+/-- Orders prime to three allow specialization at two primitive roots
+    related by cubing, in characteristic two. -/
+def H4 : Prop := ∀ {n : ℕ}, Odd n → 3 ≤ n → ¬ 3 ∣ n → ∀ x y u v : ℂ,
   x^n=1 → y^n=1 → u^n=1 → v^n=1 →
     x ≠ conj x → y ≠ x → y ≠ conj x → y ≠ u → y ≠ v → u ≠ v →
     4 + 2*(x.re^2 - x.im^2) - 2*(y.re^2 - y.im^2) +
@@ -85,8 +93,8 @@ private theorem recover (a b c : ℂ) :
   · linarith only [hx,ha]
   · linarith only [hy,ha]
 
-theorem main : H1 → H2 → H3 → OMA.R_oeis_a358783_R1.H2 := by
-  intro fork projection test n hn hn' p q r hp hpn hq hqn hr hrn hpq hpr hqr dup s a b c u v h k D X Y hD hpz
+theorem main : H1 → H2 → H3 → H4 → OMA.R_oeis_a358783_R1.H2 := by
+  intro fork projection test cubic n hn hn' p q r hp hpn hq hqn hr hrn hpq hpr hqr dup s a b c u v h k D X Y hD hpz
   by_contra! non
   let z : ℂ := ⟨X/D,Y/D⟩
   have hrz := recover a b c hD (circle_eq hpz)
@@ -96,6 +104,8 @@ theorem main : H1 → H2 → H3 → OMA.R_oeis_a358783_R1.H2 := by
     fork hn hn' p q r hp hpn hq hqn hr hrn hpq hpr hqr dup z non hpz cq cr
   obtain ⟨x,y,w,t,xx,yy,ww,tt,hx,hy,hy',hw,ht,hwt,van⟩ :=
     projection hn hn' A B C E F z hA hB hC hE hF hAB hAC hBC hAE hAF hEF hz h₁ h₂ h₃
-  exact test hn hn' x y w t xx yy ww tt hx hy hy' hw ht hwt van
+  by_cases tri : 3 ∣ n
+  · exact test hn hn' tri x y w t xx yy ww tt hx hy hy' hw ht hwt van
+  · exact cubic hn hn' tri x y w t xx yy ww tt hx hy hy' hw ht hwt van
 
 end OMA.R_oeis_a358783_R1_H2_R2
